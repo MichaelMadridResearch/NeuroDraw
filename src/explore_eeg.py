@@ -2,6 +2,7 @@ import mne
 import numpy as np
 import matplotlib.pyplot as plt
 from pathlib import Path
+from scipy.signal import welch
 
 project_root = Path(__file__).resolve().parent.parent
 file_path = project_root/"data"/"S001R04.edf"
@@ -37,6 +38,80 @@ c3 = X[c3_index, 0:n_samples_5s] * 1_000_000
 cz = X[cz_index, 0:n_samples_5s] * 1_000_000
 c4 = X[c4_index, 0:n_samples_5s] * 1_000_000
 
+# CUT SAMPLES
+
+for onset, length, label in zip(annotations.onset[:5], annotations.duration[:5], annotations.description[:5]):
+    print(f"{label} starts at {onset:.2f} s and lasts {length:.2f} s")
+
+motor_rows = [c3_index, cz_index, c4_index]
+trial_list = []
+label_list = []
+
+for onset, label in zip(annotations.onset, annotations.description):
+    if label == "T0":
+        continue
+
+    start = int(round((onset + 1) * sampling_frequency))
+    stop = start + int (2 * sampling_frequency)
+
+    trial = X[motor_rows, start:stop] * 1_000_000
+    trial_list.append(trial)
+    label_list.append(label)
+
+trials = np.array(trial_list)
+labels = np.array(label_list)
+
+freqs, all_power = welch(trials, fs=sampling_frequency, nperseg=160)
+
+left_c3 = all_power[labels == "T1", 0, :].mean(axis=0)
+right_c3 = all_power[labels == "T2", 0, :].mean(axis=0)
+
+print(all_power.shape)
+
+plt.figure(figsize=(9,4))
+plt.semilogy(freqs, left_c3, label = "Left fist")
+plt.semilogy(freqs, right_c3, label = "Right fist")
+plt.axvspan(8, 13, alpha = 0.3)
+plt.xlim(0, 40)
+plt.xlabel("Frequency (Hz)")
+plt.ylabel("Power (uV²/Hz)")
+plt.title("C3: imagined left vs right fist (average)")
+plt.legend()
+plt.tight_layout()
+plt.savefig(project_root/"figures"/"03_c3_left_vs_right.png", dpi=200)
+plt.show()
+
+left_c4 = all_power[labels == "T1", 2, :].mean(axis=0)
+right_c4 = all_power[labels == "T2", 2, :].mean(axis=0)
+
+plt.figure(figsize=(9, 4))
+plt.semilogy(freqs, left_c4, label="Left fist")
+plt.semilogy(freqs, right_c4, label="Right fist")
+plt.axvspan(8, 13, alpha=0.3)
+plt.xlim(0, 40)
+plt.xlabel("Frequency (Hz)")
+plt.ylabel("Power (uV²/Hz)")
+plt.title("C4: imagined left vs right fist (average)")
+plt.legend()
+plt.tight_layout()
+plt.savefig(project_root/"figures"/"04_c4_left_vs_right.png", dpi=200)
+plt.show()
+
+mu_mask = (freqs >= 8) & (freqs < 13) # mu freq is 8 to 13 Hz
+mu_power = all_power[:, :, mu_mask].mean(axis=2)
+
+# plt.figure(figsize=(9, 4))
+# plt.semilogy(freqs, power)
+# plt.axvspan(8, 13, alpha=0.3) # 8-13Hz Mu range
+# plt.xlim(0, 40)
+# plt.xlabel("Frequency (Hz)")
+# plt.ylabel("Power (uV²/Hz)")
+# plt.title("C3 during one imagined right fist movement")
+# plt.savefig(project_root/"figures"/"02_c3_spectrum.png", dpi=200)
+# plt.show()
+
+# ============= PLOT EEG ==================
+
 # Building the time axis
 time = np.arange(n_samples_5s) / sampling_frequency
 
@@ -66,3 +141,6 @@ fig.suptitle("Raw EEG over the motor cortex, first 5 sec")
 figures_folder = project_root / "figures"
 figures_folder.mkdir(exist_ok=True)
 fig.savefig(figures_folder / "0.1_raw_motor_eeg.png", dpi=200)
+
+
+
