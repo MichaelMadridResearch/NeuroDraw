@@ -97,8 +97,34 @@ plt.tight_layout()
 plt.savefig(project_root/"figures"/"04_c4_left_vs_right.png", dpi=200)
 plt.show()
 
+# Decoder, seperate left from right
 mu_mask = (freqs >= 8) & (freqs < 13) # mu freq is 8 to 13 Hz
 mu_power = all_power[:, :, mu_mask].mean(axis=2)
+
+mu_c3 = np.log10(mu_power[:, 0])
+mu_c4 = np.log10(mu_power[:, 2])
+
+is_left = labels == "T1"
+is_right = labels == "T2"
+
+plt.figure(figsize=(6,6))
+plt.scatter(mu_c3[is_left], mu_c4[is_left], label="Left fist")
+plt.scatter(mu_c3[is_right], mu_c4[is_right], label = "Right fist")
+plt.plot([0.9, 1.8], [0.9, 1.8], "k--", label="C3 = C4")
+plt.xlabel("Mu power at C3 (log)")
+plt.ylabel("Mu power at C4 (log)")
+plt.legend()
+plt.tight_layout()
+plt.savefig(project_root/"figures"/"05_features.png", dpi=200)
+plt.show()
+
+# C3 weaker than C4 means right fist, otherwise left
+predictions = np.where(mu_c3 < mu_c4, "T2", "T1")
+
+correct = predictions == labels
+print("Accuracy:", correct.mean())
+print("Left correct:", correct[is_left].sum(), "of", is_left.sum())
+print("Right correct:", correct[is_right].sum(), "of", is_right.sum())
 
 # plt.figure(figsize=(9, 4))
 # plt.semilogy(freqs, power)
